@@ -1,5 +1,9 @@
 # FNSAdapter
 
+[![CI](https://github.com/andreykochegura/fnsadapter/actions/workflows/CI.yml/badge.svg)](https://github.com/andreykochegura/fnsadapter/actions/workflows/CI.yml)
+[![Coverage](https://codecov.io/gh/andreykochegura/fnsadapter/branch/master/graph/badge.svg)](https://codecov.io/gh/andreykochegura/fnsadapter)
+![With AI](https://img.shields.io/badge/With-AI-red?style=flat)
+
 REST API-адаптер для асинхронной привязки самозанятого к партнёру через SOAP.
 
 ## Требования
