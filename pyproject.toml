@@ -1,0 +1,90 @@
+[project]
+name = "fnsadapter"
+version = "0.1.0"
+description = "FNS Adapter"
+readme = "README.md"
+authors = [
+    { name = "andreykochegura", email = "andreykochegura@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "defusedxml>=0.7.1",
+    "fastapi>=0.168.0",
+    "firebird-driver>=2.1.2",
+    "httpx>=0.29.0",
+    "lxml>=6.2.1",
+    "pydantic-settings>=2.16.4",
+    "typer>=0.29.4",
+    "uvicorn[standard]>=0.56.0",
+]
+
+[project.scripts]
+fnsadapter = "fnsadapter.main:app"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "debugpy>=1.8.22",
+    "freezegun>=1.5.5",
+    "hypothesis>=6.173.3",
+    "import-linter[ui]>=2.17",
+    "mutmut>=3.10.0",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+    "respx>=0.23.1",
+    "ruff>=0.17.7",
+    "testcontainers[postgres]>=4.15.0",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+src = ["src"]
+
+[tool.ruff.lint]
+select = [
+    "E",      # pycodestyle errors
+    "F",      # Pyflakes
+    "W",      # pycodestyle warnings
+    "I",      # isort
+    "UP",     # pyupgrade
+    "B",      # flake8-bugbear
+    "SIM",    # flake8-simplify
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.13"
+mypy_path = "src"
+files = ["src"]
+strict = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+show_error_codes = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+]
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 80

@@ -1,0 +1,15 @@
+__pycache__/
+*.py[oc]
+*.egg-info
+.venv
+.vscode
+.coverage
+.pytest_cache
+/.*/
+/htmlcov
+.env
+task.pdf
+.env
+
+!/.github/
+

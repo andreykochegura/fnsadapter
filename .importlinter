@@ -1,0 +1,48 @@
+[importlinter]
+root_package = fnsadapter
+
+[importlinter:contract:1]
+name = Main layer
+type = protected
+protected_modules =
+    fnsadapter.main
+allowed_importers =
+    fnsadapter
+
+[importlinter:contract:2]
+name = API layer
+type = protected
+protected_modules =
+    fnsadapter.api
+allowed_importers =
+    fnsadapter.main
+
+[importlinter:contract:3]
+name = Engine layer
+type = protected
+protected_modules =
+    fnsadapter.engine
+allowed_importers =
+    fnsadapter.api
+
+[importlinter:contract:4]
+name = Database and SOAP layer
+type = protected
+protected_modules =
+    fnsadapter.database
+    fnsadapter.soap
+allowed_importers =
+    fnsadapter.engine
+
+[importlinter:contract:5]
+name = Core independence
+type = independence
+modules =
+    fnsadapter.core
+
+[importlinter:contract:6]
+name = Domain independence
+type = independence
+modules =
+    fnsadapter.domain
+    
