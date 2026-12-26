@@ -1,7 +1,12 @@
 from functools import cache
 from pathlib import Path
+from posixpath import join as posix_join
 
 from fnsadapter.core.config import Settings
+
+
+def database_path(settings: Settings) -> str:
+    return posix_join(settings.firebird_data_dir, settings.database_name)
 
 
 def get_dsn(settings: Settings) -> str:
