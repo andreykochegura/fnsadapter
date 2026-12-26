@@ -10,6 +10,7 @@ __pycache__/
 .env
 task.pdf
 .env
+mutants/
 
 !/.github/
 
