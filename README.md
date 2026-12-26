@@ -4,7 +4,6 @@
 [![Coverage](https://codecov.io/gh/andreykochegura/fnsadapter/branch/master/graph/badge.svg)](https://codecov.io/gh/andreykochegura/fnsadapter)
 ![Mutation score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/andreykochegura/fnsadapter/master/mutation-badge.json)
 ![With AI](https://img.shields.io/badge/With-AI-red?style=flat)
-[查看架构图](http://architecture.html)
 
 REST API-адаптер для асинхронной привязки самозанятого к партнёру через SOAP.
 
