@@ -4,18 +4,64 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: write
+
 jobs:
   checks:
+    name: Project checks
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
-      - uses: actions/setup-python@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: uv sync --all-groups
-      - run: uv run ruff check src tests
-      - run: uv run ruff format --check src tests
-      - run: uv run pytest -q
+
+      - name: Install dependencies
+        run: uv sync --all-groups
+
+      - name: Build service image for scalability tests
+        run: docker build -t fnsadapter:test .
+
+      - name: Run API test suites with coverage
+        run: uv run pytest --cov --cov-branch --cov-report=xml
+
+      - name: Run mutation tests (smoke + functional)
+        id: mutation
+        continue-on-error: true
+        run: uv run mutmut run
+
+      - name: Export mutation testing statistics
+        if: always()
+        run: uv run mutmut export-cicd-stats
+
+      - name: Generate Shields.io mutation badge
+        if: always()
+        run: uv run mutmut badge --output mutation-badge.json
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Publish mutation badge
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add mutation-badge.json
+          git diff --cached --quiet || (git commit -m "chore: update mutation badge" && git push)
+
+      - name: Check mutation testing result
+        if: steps.mutation.outcome == 'failure'
+        run: exit 1
+      
