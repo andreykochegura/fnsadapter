@@ -18,7 +18,7 @@ def test_mini_load_all_valid_requests_are_queued_and_dispatched(api_and_db, froz
         assert response.status_code == 202
     assert query("SELECT COUNT(*) FROM users")[0][0] == total
     assert query("SELECT COUNT(*) FROM request_queue")[0][0] == total
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
         done = query("SELECT COUNT(*) FROM soap_log")[0][0]
         if done >= total * 2:

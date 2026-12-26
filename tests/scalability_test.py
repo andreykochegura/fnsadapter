@@ -39,6 +39,7 @@ def test_two_service_containers_share_firebird_and_mock_emulator(database_settin
                 .with_env("DATABASE_APP_USER_PASS", "app_test_password")
                 .with_env("DATABASE_MIGRATE_USER_NAME", "fns_migrate")
                 .with_env("DATABASE_MIGRATE_USER_PASS", "migrate_test_password")
+                .with_env("FIREBIRD_DATA_DIR", database_settings.firebird_data_dir)
                 .with_env("IDLE_SLEEP", "0.03")
                 .with_env("ERROR_SLEEP", "0.03")
                 .with_env("LEASE_SECONDS", "30")

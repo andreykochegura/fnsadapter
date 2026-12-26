@@ -1,11 +1,14 @@
+from collections.abc import Mapping
 from functools import lru_cache
 from importlib.metadata import PackageNotFoundError, metadata
+from typing import cast
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
 
+METADATA: Mapping[str, str]
 try:
-    METADATA = metadata("fnsadapter")
+    METADATA = cast("Mapping[str, str]", metadata("fnsadapter"))
 except PackageNotFoundError:
     METADATA = {"Name": "fnsadapter", "Version": "0.1.0", "Summary": "REST API adapter for FNS SOAP integration"}
 
@@ -20,6 +23,7 @@ class Settings(BaseSettings):
 
     database_engine: str = Field(...)
     database_name: str = Field(...)
+    firebird_data_dir: str = Field(...)
     database_host: str = Field(...)
     database_port: int = Field(...)
     database_charset: str = Field(...)
@@ -40,6 +44,22 @@ class Settings(BaseSettings):
     soap_timeout: float = Field(..., gt=0)
     soap_retry: int = Field(..., gt=0)
     soap_url: str = Field(..., min_length=1)
+
+    @field_validator("database_name")
+    @classmethod
+    def validate_database_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value or "/" in value or "\\" in value or value in {".", ".."}:
+            raise ValueError("DATABASE_NAME must be a file name inside FIREBIRD_DATA_DIR")
+        return value
+
+    @field_validator("firebird_data_dir")
+    @classmethod
+    def validate_firebird_data_dir(cls, value: str) -> str:
+        value = value.strip()
+        if not value.startswith("/") or not value.endswith("/"):
+            raise ValueError("FIREBIRD_DATA_DIR must be an absolute POSIX path ending with '/'")
+        return value
 
     @field_validator("soap_url")
     @classmethod

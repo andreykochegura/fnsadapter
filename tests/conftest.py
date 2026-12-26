@@ -1,10 +1,15 @@
+import os
+import sys
+import tempfile
 import time
+import urllib.request
+import zipfile
 from pathlib import Path
 
 import pytest
 import respx
 from fastapi.testclient import TestClient
-from firebird.driver import connect
+from firebird.driver import connect, load_api
 from freezegun import freeze_time
 from httpx import Response
 from testcontainers.core.container import DockerContainer
@@ -12,12 +17,41 @@ from testcontainers.core.network import Network
 
 from fnsadapter.api.app import create_app
 from fnsadapter.core.config import Settings
+from fnsadapter.database.firebird.tools import get_dsn
 
 ROOT = Path(__file__).resolve().parents[1]
 ADMIN = "masterkey"
 APP_PASSWORD = "app_test_password"
 MIGRATE_PASSWORD = "migrate_test_password"
 SOAP_URL = "http://soap-emulator.test/soap"
+WINDOWS_FBCLIENT_URL = (
+    "https://github.com/FirebirdSQL/firebird/releases/download/"
+    "v5.0.3/Firebird-5.0.3.1683-0-windows-x64.zip"
+)
+
+
+def configure_firebird_client() -> None:
+    configured = os.environ.get("FIREBIRD_CLIENT_LIBRARY")
+    if configured:
+        load_api(Path(configured))
+        return
+    if sys.platform != "win32":
+        return
+    cache = Path(tempfile.gettempdir()) / "fnsadapter-firebird-client"
+    dll = cache / "fbclient.dll"
+    if not dll.is_file():
+        cache.mkdir(parents=True, exist_ok=True)
+        archive = cache / "fbclient.zip"
+        if not archive.is_file():
+            urllib.request.urlretrieve(WINDOWS_FBCLIENT_URL, archive)
+        with zipfile.ZipFile(archive) as zf:
+            for name in zf.namelist():
+                if name.lower().endswith(".dll") and "/" not in name:
+                    zf.extract(name, cache)
+    load_api(dll)
+
+
+configure_firebird_client()
 
 
 ORDER = {
@@ -45,9 +79,14 @@ def execute_script(connection, source: str, delimiter: str) -> None:
     source = source.replace("SET TERM ^ ;", "").replace("SET TERM ; ^", "")
     for statement in source.split(delimiter):
         statement = statement.strip()
-        if statement:
-            connection.cursor().execute(statement)
-    connection.commit()
+        if not statement:
+            continue
+        # COMMIT через курсор разрушает основную транзакцию firebird-driver.
+        if statement.rstrip(";").upper() in {"COMMIT", "COMMIT WORK", "ROLLBACK"}:
+            continue
+        connection.cursor().execute(statement)
+        # DDL в firebird неявно завершает транзакцию, поэтому фиксируем каждый оператор.
+        connection.commit()
 
 
 @pytest.fixture(scope="session")
@@ -97,6 +136,7 @@ def database_settings(firebird_container) -> Settings:
         "database_app_user_pass": APP_PASSWORD,
         "database_migrate_user_name": "fns_migrate",
         "database_migrate_user_pass": MIGRATE_PASSWORD,
+        "firebird_data_dir": "/var/lib/firebird/data/",
         "idle_sleep": 0.03,
         "error_sleep": 0.03,
         "lease_seconds": 30,
@@ -108,7 +148,7 @@ def database_settings(firebird_container) -> Settings:
         "soap_url": SOAP_URL,
     }
     settings = Settings(**values)
-    dsn = f"{host}/{port}:fnsadapter_test.fdb"
+    dsn = get_dsn(settings)
 
     # Ждём готовности сервера и автоматически созданной базы данных.
     last_error = None
@@ -159,7 +199,7 @@ def configure_settings(monkeypatch: pytest.MonkeyPatch, database_settings: Setti
 
 @pytest.fixture
 def db_connection(database_settings: Settings):
-    dsn = f"{database_settings.database_host}/{database_settings.database_port}:{database_settings.database_name}"
+    dsn = get_dsn(database_settings)
     with connect(
         dsn,
         user=database_settings.database_app_user_name,
@@ -171,7 +211,7 @@ def db_connection(database_settings: Settings):
 
 @pytest.fixture
 def admin_connection(database_settings: Settings):
-    dsn = f"{database_settings.database_host}/{database_settings.database_port}:{database_settings.database_name}"
+    dsn = get_dsn(database_settings)
     with connect(dsn, user="SYSDBA", password=ADMIN, charset="UTF8") as conn:
         yield conn
 
@@ -214,7 +254,10 @@ def api_and_db(client: TestClient, db_connection):
     def query(sql: str, params: tuple = ()):
         cur = db_connection.cursor()
         cur.execute(sql, params)
-        return cur.fetchall()
+        rows = cur.fetchall()
+        # Firebird SNAPSHOT: завершаем транзакцию, чтобы видеть записи фонового диспетчера.
+        db_connection.commit()
+        return rows
     return client, query
 
 

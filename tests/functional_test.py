@@ -22,7 +22,11 @@ def test_bind_persists_user_permissions_and_queue(api_and_db, frozen_clock):
         (user[0],),
     ) == [("INCOME_LIST",), ("TAX_PAYMENT",)]
     queue = query("SELECT task_type, status, max_attempts FROM request_queue WHERE user_id = ?", (user[0],))
-    assert queue == [("SEND_MESSAGE", "PENDING", 2)]
+    assert len(queue) == 1
+    # Фоновый диспетчер может успеть взять задание между POST и проверкой.
+    assert queue[0][0] == "SEND_MESSAGE"
+    assert queue[0][1] in {"PENDING", "RUNNING"}
+    assert queue[0][2] == 2
 
 
 @pytest.mark.functional

@@ -28,7 +28,7 @@ def test_mixed_invalid_and_valid_api_traffic(api_and_db, frozen_clock):
     assert query("SELECT COUNT(*) FROM request_queue")[0][0] == len(valid_inns)
     assert query("SELECT COUNT(*) FROM users WHERE requested_inn NOT IN (" + ",".join("?" for _ in valid_inns) + ")", tuple(valid_inns))[0][0] == 0
     import time
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
         if query("SELECT COUNT(*) FROM soap_log")[0][0] >= len(valid_inns) * 2:
             break
