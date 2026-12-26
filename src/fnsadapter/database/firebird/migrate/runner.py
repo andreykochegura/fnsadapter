@@ -8,25 +8,31 @@ from pathlib import Path
 from firebird.driver import connect
 
 from fnsadapter.core.config import get_settings
-from fnsadapter.database.firebird.tools import get_dsn
+from fnsadapter.database.firebird.tools import get_dsn, load_query
+
+SELECT_MIGRATIONS = load_query("migrate/select_migrations.sql")
+INSERT_MIGRATION = load_query("migrate/insert_migration.sql")
 
 
 def migrate() -> None:
     settings = get_settings()
     dsn = get_dsn(settings)
     versions = Path(__file__).parent / "versions"
-    env = {**os.environ, "ISC_USER": settings.database_migrate_user, "ISC_PASSWORD": settings.database_migrate_password}
-
+    env = {
+        **os.environ,
+        "ISC_USER": settings.database_migrate_user_name,
+        "ISC_PASSWORD": settings.database_migrate_user_pass,
+    }
     with connect(
         dsn,
-        user=settings.database_migrate_user,
-        password=settings.database_migrate_password,
+        user=settings.database_migrate_user_name,
+        password=settings.database_migrate_user_pass,
         charset=settings.database_charset,
     ) as conn:
         cur = conn.cursor()
-        cur.execute("SELECT file_name, checksum FROM migrations")
+        cur.execute(SELECT_MIGRATIONS)
         applied = dict(cur.fetchall())
-        for path in sorted(versions.glob("*.isql")):
+        for path in sorted(versions.glob("*.sql")):
             checksum = sha256(path.read_bytes()).hexdigest()
             if path.name in applied:
                 if applied[path.name].strip() != checksum:
@@ -44,9 +50,10 @@ def migrate() -> None:
                 check=False,
             )
             if result.returncode:
-                raise RuntimeError(f"Migration {path.name!r} failed:\n{result.stdout}\n{result.stderr}")
-            cur.execute(
-                "INSERT INTO migrations (file_name, checksum, applied_by, status, execution_ms) VALUES (?, ?, CURRENT_USER, 'applied', ?)",
-                (path.name, checksum, int((time.perf_counter() - started) * 1000)),
-            )
+                output = f"{result.stdout}\n{result.stderr}"
+                for secret in (settings.database_admin_user_pass, settings.database_migrate_user_pass):
+                    if secret:
+                        output = output.replace(secret, "***")
+                raise RuntimeError(f"Migration {path.name!r} failed:\n{output}")
+            cur.execute(INSERT_MIGRATION, (path.name, checksum, int((time.perf_counter() - started) * 1000)))
             conn.commit()

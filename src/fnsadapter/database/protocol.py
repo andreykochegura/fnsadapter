@@ -3,7 +3,14 @@ from typing import Protocol
 
 from fnsadapter.core.config import get_settings
 from fnsadapter.database.firebird.protocol import FirebirdDatabase
-from fnsadapter.domain.entities import AuditRecord, BindData, QueueTask, TaskType, User
+from fnsadapter.domain.entities import (
+    AuditRecord,
+    BindData,
+    QueueTask,
+    TaskType,
+    User,
+    UserHistory,
+)
 
 
 class Database(Protocol):
@@ -13,11 +20,11 @@ class Database(Protocol):
 
     def claim_task(self, worker_id: str, lease_seconds: float) -> QueueTask | None: ...
 
+    def reserve_global_slot(self, interval_seconds: float) -> float: ...
+
     def complete_task(self, task_id: int) -> None: ...
 
-    def reschedule_task(
-        self, task_id: int, *, task_type: TaskType, fns_message_id: str | None, delay_seconds: float
-    ) -> None: ...
+    def reschedule_task(self, task_id: int, *, task_type: TaskType, fns_message_id: str | None, delay_seconds: float) -> None: ...
 
     def retry_task(self, task_id: int, *, delay_seconds: float, error: str) -> None: ...
 
@@ -37,16 +44,16 @@ class Database(Protocol):
 
     def write_audit(self, record: AuditRecord) -> None: ...
 
+    def get_user_history(self, inn: str) -> UserHistory: ...
+
 
 DATABASE_ENGINES = {
     "firebird": FirebirdDatabase,
-    # ...
 }
 
 
 def get_database() -> Database:
     engine = get_settings().database_engine
-
     try:
         factory = DATABASE_ENGINES[engine]
     except KeyError:
