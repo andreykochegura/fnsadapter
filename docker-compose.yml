@@ -3,12 +3,12 @@ services:
     image: firebirdsql/firebird:5
     environment:
       FIREBIRD_ROOT_PASSWORD: ${DATABASE_ADMIN_USER_PASS:?}
-      FIREBIRD_DATABASE: ${DATABASE_NAME:?}
+      FIREBIRD_DATABASE: ${FIREBIRD_DATA_DIR:?}${DATABASE_NAME:?}
       FIREBIRD_DATABASE_DEFAULT_CHARACTER_SET: ${DATABASE_DB_CHARSET:?}
     volumes:
-      - database_data:/var/lib/firebird/data
+      - database_data:${FIREBIRD_DATA_DIR:?}
     healthcheck:
-      test: ["CMD-SHELL", "test -f \"${DATABASE_NAME:?}\""]
+      test: ["CMD-SHELL", "test -f \"${FIREBIRD_DATA_DIR:?}${DATABASE_NAME:?}\""]
       interval: 5s
       timeout: 3s
       retries: 20
