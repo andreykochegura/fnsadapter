@@ -14,13 +14,13 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    worker = asyncio.create_task(dispatch(), name="fns-dispatcher")
+    dispatcher = asyncio.create_task(dispatch(), name="fns-dispatcher")
     try:
         yield
     finally:
-        worker.cancel()
+        dispatcher.cancel()
         with suppress(asyncio.CancelledError):
-            await worker
+            await dispatcher
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -28,11 +28,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
-        description=settings.app_description,
+        lifespan=lifespan,
         docs_url=None if settings.is_production else "/docs",
         openapi_url=None if settings.is_production else "/openapi.json",
-        redoc_url=None if settings.is_production else "/redoc",
-        lifespan=lifespan,
+        redoc_url=None,
+        description="REST API для асинхронной привязки самозанятых к партнёрам через ФНС.",
     )
     app.include_router(router)
     return app
