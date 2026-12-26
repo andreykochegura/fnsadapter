@@ -34,6 +34,8 @@ protected_modules =
     fnsadapter.soap
 allowed_importers =
     fnsadapter.engine
+    fnsadapter.main
+    fnsadapter.soap
 
 [importlinter:contract:5]
 name = Core independence
