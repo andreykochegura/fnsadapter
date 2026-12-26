@@ -4,6 +4,7 @@ __pycache__/
 .venv
 .vscode
 .coverage
+coverage.xml
 .pytest_cache
 /.*/
 /htmlcov
