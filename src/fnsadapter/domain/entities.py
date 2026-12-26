@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 
 
@@ -11,6 +12,7 @@ class Permission(StrEnum):
     CANCEL_ANY_INCOME = "CANCEL_ANY_INCOME"
     TAXPAYER_UPDATE = "TAXPAYER_UPDATE"
     PERMISSIONS_MGMT = "PERMISSIONS_MGMT"
+    INCOME_REGISTRATION = "INCOME_REGISTRATION"
 
 
 class TaskType(StrEnum):
@@ -67,9 +69,10 @@ class Direction(StrEnum):
 class AuditRecord:
     direction: Direction
     method_name: str
-    payload: str
+    payload: str | None
     correlation_id: str
     endpoint: str
+    created_at: datetime
     related_user_id: int | None = None
     related_message_id: str | None = None
     http_status: int | None = None
@@ -77,3 +80,10 @@ class AuditRecord:
     error_text: str | None = None
     duration_ms: int | None = None
     attempt_no: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class UserHistory:
+    inn: str
+    items: list[AuditRecord]
+

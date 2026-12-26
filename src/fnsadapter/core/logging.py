@@ -9,7 +9,6 @@ def configure_logging(level_name: str) -> None:
         fmt=("%(asctime)s.%(msecs)03d PID=%(process)d %(levelname)s %(name)s %(message)s"),
         datefmt="%Y-%m-%d %H:%M:%S",
     )
-
     stdout_handler = logging.StreamHandler(sys.stdout)
     stdout_handler.setLevel(level)
     stdout_handler.addFilter(lambda record: record.levelno < logging.WARNING)
