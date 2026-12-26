@@ -30,7 +30,7 @@ cp .env.default .env
 docker compose up --build -d
 ```
 
-Контейнер Firebird создаёт базу при первом запуске. Контейнер `bootstrap` создаёт пользователей и роль приложения, `migrate` применяет версионированные SQL-миграции, после чего запускается API. Повторный запуск bootstrap и мигратора безопасен: уже применённые миграции пропускаются, изменение checksum применённой миграции приводит к ошибке.
+Путь к файлу БД складывается из `FIREBIRD_DATA_DIR` (каталог монтирования внутри контейнера Firebird, с завершающим `/`) и `DATABASE_NAME` (только имя файла). Контейнер Firebird создаёт базу при первом запуске. Контейнер `bootstrap` создаёт пользователей и роль приложения, `migrate` применяет версионированные SQL-миграции, после чего запускается API. Повторный запуск bootstrap и мигратора безопасен: уже применённые миграции пропускаются, изменение checksum применённой миграции приводит к ошибке.
 
 При пустом или некорректном `SOAP_URL` приложение не запускается: конфигурация завершается ошибкой валидации. Допустимы только абсолютные HTTP- и HTTPS-адреса.
 
@@ -43,24 +43,6 @@ docker compose up --build -d
 ### История SOAP по пользователю
 
 `GET /api/users/history/{inn}` возвращает хронологию SOAP-обмена с полными XML-запросами и ответами, HTTP/SOAP-статусами и текстами ошибок.
-
-Пример SQL-запроса для просмотра истории:
-
-```sql
-SELECT a.created_at,
-       a.direction,
-       a.method_name,
-       a.related_message_id,
-       a.http_status,
-       a.soap_status,
-       a.error_text,
-       a.payload
-  FROM soap_log a
-  JOIN users u ON u.id = a.related_user_id
- WHERE u.requested_inn = ?
-    OR u.fns_inn = ?
- ORDER BY a.created_at, a.id;
-```
 
 
 ## Архитектурные решения
@@ -123,20 +105,25 @@ docker stats
 
 Тесты SOAP выполняются на фиксированных XML-ответах и моках; тесты не вызывают внешний SOAP endpoint. Регрессионные fuzz-кейсы используют фиксированные seeds, seed выводится при падении.
 
-Порядок групп и CI-профиль управляются одним файлом `tests/test_order.py`.
+Порядок групп задаётся в `tests/conftest.py` (`ORDER` и `pytest_collection_modifyitems`).
 
 ```bash
 uv sync --all-groups
 uv run pytest -v
 ```
 
-CI устанавливает `TEST_PROFILE=ci` и запускает только группы `smoke`, `positive`, `negative`, `fuzz_regress`:
+Для интеграционных тестов поднимается отдельный контейнер `firebirdsql/firebird:5` через testcontainers; бутстрап, миграции и SQL-шаблоны применяются к настоящей Firebird. На Linux требуется системная библиотека `libfbclient2` (в CI устанавливается отдельно), на Windows `tests/conftest.py` автоматически загружает официальный клиент Firebird. В масштабируемом тесте два экземпляра сервиса (`fnsadapter:test`) и локальный SOAP-мок работают в общей изолированной Docker-сети; образ собирается в CI перед запуском тестов.
+
+### Мутационное тестирование
+
+CI запускает `mutmut` для пакета `src/fnsadapter/api/` на группах `smoke` и `functional`, затем экспортирует статистику (`mutmut export-cicd-stats`) и обновляет `mutation-badge.json` (`mutmut badge --output mutation-badge.json`).
 
 ```bash
-TEST_PROFILE=ci uv run pytest -m "smoke or positive or negative or fuzz_regress"
+uv run mutmut run
+uv run mutmut results
+uv run mutmut export-cicd-stats
+uv run mutmut badge --output mutation-badge.json
 ```
-
-Остальные группы (`mini_load`, `mini_stress`, `scalability`, `mutation`) не входят в CI-профиль. Текущие мини-нагрузочные и масштабируемые проверки используют моки; проверка с реальными контейнерами Firebird и фактический запуск mutmut ещё не выполнены. Поэтому badge количества выживших мутантов намеренно помечен `not_measured`, а не содержит выдуманное значение.
 
 
 ## Найденные неточности в задаче и их разрешение
