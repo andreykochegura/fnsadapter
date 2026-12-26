@@ -24,6 +24,7 @@ protected_modules =
     fnsadapter.engine
 allowed_importers =
     fnsadapter.api
+    fnsadapter.main
 
 [importlinter:contract:4]
 name = Database and SOAP layer
