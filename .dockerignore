@@ -5,5 +5,7 @@ __pycache__
 .mypy_cache
 .ruff_cache
 .coverage
-htmlcov
+htmlcov/
 *.py[cod]
+
+task.pdf
