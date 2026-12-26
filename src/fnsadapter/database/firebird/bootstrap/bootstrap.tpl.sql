@@ -24,6 +24,9 @@ CREATE TABLE migrations (
 
 GRANT SELECT, INSERT ON migrations TO USER ${database_migrate_user_name}^
 
-GRANT CREATE TABLE, CREATE VIEW, CREATE PROCEDURE, CREATE TRIGGER, CREATE SEQUENCE TO USER ${database_migrate_user_name}^
+GRANT CREATE TABLE TO USER ${database_migrate_user_name}^
+GRANT CREATE VIEW TO USER ${database_migrate_user_name}^
+GRANT CREATE PROCEDURE TO USER ${database_migrate_user_name}^
+GRANT CREATE SEQUENCE TO USER ${database_migrate_user_name}^
 
 COMMIT^
