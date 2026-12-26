@@ -15,7 +15,7 @@ class BindStatus:
 
 
 class SoapParseError(Exception):
-    """The response is not a well-formed SOAP message of the expected shape."""
+    pass
 
 
 class SoapFault(Exception):
