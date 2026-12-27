@@ -141,17 +141,18 @@ uv run mutmut badge --output mutation-badge.json
 
 ## Локальные команды и проверки
 
-| Команда                                                                         | Действие                          |
-| ------------------------------------------------------------------------------- | --------------------------------- |
-| `uv sync --all-groups`                                                          | Установка всех зависимостей       |
-| `uv run ruff check src`                                                         | Проверка кода                     |
-| `uv run ruff check --fix src`                                                   | Автоматическое исправление ошибок |
-| `uv run ruff format src`                                                        | Форматирование                    |
-| `uv run ruff format --check src`                                                | Проверка форматирования           |
-| `uv run mypy src`                                                               | Статическая проверка типов        |
-| `uv run lint-imports`                                                           | Проверка архитектуры импортов     |
-| `uv run import-linter explore fnsadapter`                                       | Посмотреть зависимости            |
-| `uv run pytest -v`                                                              | Запуск тестов                     |
-| `TEST_PROFILE=ci uv run pytest -v`                                              | Только тестовые группы CI         |
-| `uv run pytest -v --cov=fnsadapter --cov-report=term-missing --cov-report=html` | Тесты с проверкой покрытия        |
+| Команда                                                                                   | Действие                               |
+| ----------------------------------------------------------------------------------------- | -------------------------------------- |
+| `uv sync --all-groups`                                                                    | Установка всех зависимостей            |
+| `uv run ruff check src`                                                                   | Проверка кода                          |
+| `uv run ruff check --fix src`                                                             | Автоматическое исправление ошибок      |
+| `uv run ruff format src`                                                                  | Форматирование                         |
+| `uv run ruff format --check src`                                                          | Проверка форматирования                |
+| `uv run mypy src`                                                                         | Статическая проверка типов             |
+| `uv run lint-imports`                                                                     | Проверка архитектуры импортов          |
+| `uv run import-linter explore fnsadapter`                                                 | Посмотреть зависимости                 |
+| `uv run pytest -v`                                                                        | Запуск тестов                          |
+| `TEST_PROFILE=ci uv run pytest -v`                                                        | Только тестовые группы CI              |
+| `uv run pytest -v --cov=fnsadapter --cov-report=term-missing --cov-report=html`           | Тесты с проверкой покрытия             |
+| `uv run py-code-visualizer visualize ./src/fnsadapter --format html -o architecture.html` | Создать или обновить architecture.html |
 
