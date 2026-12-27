@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>fnsadapter · Architecture</title>
+<style>
+:root{
+  --bg:#0d1117; --panel:#161b22; --panel2:#21262d; --border:#30363d;
+  --text:#e6edf3; --muted:#8b949e; --accent:#7c3aed; --accent2:#2f81f7;
+  --edge:#484f58; --edge-cycle:#f85149; --edge-amb:#d29922;
+  --k-function:#3fb950; --k-method:#2f81f7; --k-constructor:#f85149;
+  --k-property:#db61a2; --k-staticmethod:#39c5cf; --k-classmethod:#a371f7;
+  --k-async:#a371f7;
+}
+:root[data-theme="light"]{
+  --bg:#ffffff; --panel:#f6f8fa; --panel2:#eaeef2; --border:#d0d7de;
+  --text:#1f2328; --muted:#636c76; --edge:#afb8c1;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100vh}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--panel);
+  border-bottom:1px solid var(--border);flex-wrap:wrap}
+header h1{font-size:15px;margin:0;font-weight:600;display:flex;align-items:center;gap:8px}
+.badge{font-size:11px;color:var(--muted);border:1px solid var(--border);border-radius:20px;padding:2px 9px}
+.spacer{flex:1}
+.control{display:flex;align-items:center;gap:6px}
+input,select,button{font:inherit;font-size:13px;color:var(--text);background:var(--panel2);
+  border:1px solid var(--border);border-radius:7px;padding:6px 10px;outline:none}
+button{cursor:pointer;transition:.15s}
+button:hover{border-color:var(--accent2)}
+button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.seg{display:flex;border:1px solid var(--border);border-radius:7px;overflow:hidden}
+.seg button{border:none;border-radius:0;background:var(--panel2)}
+.seg button.on{background:var(--accent);color:#fff}
+#main{flex:1;position:relative;overflow:hidden}
+#graph{width:100%;height:100%;display:block;cursor:grab}
+#graph.grabbing{cursor:grabbing}
+.node circle{stroke:var(--bg);stroke-width:1.5px;cursor:pointer;transition:opacity .2s}
+.node text{font-size:10px;fill:var(--text);pointer-events:none;paint-order:stroke;
+  stroke:var(--bg);stroke-width:3px;stroke-linejoin:round}
+.link{fill:none;stroke:var(--edge);stroke-width:1.2px;opacity:.55}
+.link.cycle{stroke:var(--edge-cycle);stroke-dasharray:none;opacity:.9}
+.link.ambiguous{stroke:var(--edge-amb);stroke-dasharray:4 3}
+.dim{opacity:.08!important}
+.hl circle{stroke:var(--accent2)!important;stroke-width:3px!important}
+.hl-edge{stroke:var(--accent2)!important;opacity:1!important;stroke-width:2px!important}
+#inspector{position:absolute;top:12px;right:12px;width:320px;max-height:calc(100% - 24px);
+  background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:0;
+  display:none;flex-direction:column;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+#inspector.show{display:flex}
+#inspector .ihead{padding:14px 16px;border-bottom:1px solid var(--border);background:var(--panel2)}
+#inspector .ihead .kind{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+#inspector .ihead .name{font-size:16px;font-weight:600;word-break:break-all;margin-top:3px}
+#inspector .ibody{padding:12px 16px;overflow:auto;font-size:12.5px}
+#inspector .row{margin:6px 0;color:var(--muted)}
+#inspector .row b{color:var(--text);font-weight:600}
+#inspector code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:11.5px}
+#inspector .srcbtn{background:var(--panel2);border:1px solid var(--border);border-radius:4px;
+  color:var(--text);cursor:pointer;font-size:11px;padding:0 5px;line-height:1.5}
+#inspector .srcbtn:hover{border-color:var(--accent2)}
+#inspector .srclink{color:var(--accent2);text-decoration:none;font-size:11.5px;margin-left:4px}
+#inspector .srclink:hover{text-decoration:underline}
+#inspector ul{margin:4px 0 10px;padding-left:0;list-style:none}
+#inspector li{padding:3px 6px;border-radius:5px;cursor:pointer;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#inspector li:hover{background:var(--panel2)}
+#inspector .close{position:absolute;top:10px;right:12px;background:none;border:none;font-size:18px;color:var(--muted)}
+#legend{position:absolute;bottom:12px;left:12px;background:var(--panel);border:1px solid var(--border);
+  border-radius:10px;padding:10px 12px;font-size:11px;display:flex;flex-direction:column;gap:5px}
+#legend .li{display:flex;align-items:center;gap:7px;color:var(--muted)}
+#legend .dot{width:10px;height:10px;border-radius:50%}
+#legend .ln{width:16px;height:0;border-top:2px solid}
+#minimap{position:absolute;bottom:12px;right:12px;width:180px;height:120px;background:var(--panel);
+  border:1px solid var(--border);border-radius:8px;overflow:hidden;opacity:.9}
+#minimap rect.vp{fill:rgba(124,58,237,.18);stroke:var(--accent);stroke-width:1px}
+#palette{position:absolute;inset:0;background:rgba(0,0,0,.5);display:none;align-items:flex-start;
+  justify-content:center;padding-top:12vh;z-index:50}
+#palette.show{display:flex}
+#palette .box{width:min(560px,90vw);background:var(--panel);border:1px solid var(--border);
+  border-radius:12px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#palette input{width:100%;border:none;border-bottom:1px solid var(--border);border-radius:0;
+  background:var(--panel);padding:14px 16px;font-size:15px}
+#palette .results{max-height:50vh;overflow:auto}
+#palette .res{padding:9px 16px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+#palette .res.sel,#palette .res:hover{background:var(--accent);color:#fff}
+#palette .res .sub{color:var(--muted);font-size:11px}
+#palette .res.sel .sub{color:#e6d9ff}
+#tourbar{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:var(--panel);
+  border:1px solid var(--border);border-radius:30px;padding:8px 12px;display:none;align-items:center;gap:10px;
+  box-shadow:0 8px 30px rgba(0,0,0,.4);font-size:12.5px;z-index:20}
+#tourbar.show{display:flex}
+#tourbar .step{color:var(--muted)}
+.hint{position:absolute;top:12px;left:12px;font-size:11px;color:var(--muted);background:var(--panel);
+  border:1px solid var(--border);border-radius:8px;padding:6px 10px;opacity:.85}
+@media(max-width:640px){#inspector{width:calc(100% - 24px)}#minimap{display:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🗺️ fnsadapter</h1>
+    <span class="badge" id="stat"></span>
+    <div class="spacer"></div>
+    <div class="control">
+      <div class="seg" id="levels" title="Abstraction level">
+        <button data-level="module">Module</button>
+        <button data-level="class">Class</button>
+        <button data-level="function" class="on">Function</button>
+      </div>
+    </div>
+    <div class="control"><input id="search" placeholder="Search…  (press /)" size="16"></div>
+    <div class="control"><select id="moduleFilter"><option value="">All modules</option></select></div>
+    <button id="tourBtn" title="Guided walkthrough">▶ Tour</button>
+    <button id="cyclesBtn" title="Highlight cycles">Cycles</button>
+    <button id="churnBtn" title="Git change-frequency heatmap" style="display:none">🔥 Churn</button>
+    <button id="fit" title="Fit to view">Fit</button>
+    <button id="exportBtn" title="Download SVG">⬇ SVG</button>
+    <button id="theme" title="Toggle theme">◐</button>
+  </header>
+  <div id="main">
+    <svg id="graph"></svg>
+    <div class="hint">Drag to pan · scroll to zoom · click a node · <b>Cmd/Ctrl-K</b> palette</div>
+    <div id="inspector">
+      <button class="close" id="iclose">×</button>
+      <div class="ihead"><div class="kind" id="ikind"></div><div class="name" id="iname"></div></div>
+      <div class="ibody" id="ibody"></div>
+    </div>
+    <div id="legend"></div>
+    <svg id="minimap"></svg>
+    <div id="tourbar">
+      <button id="tPrev">◀</button>
+      <span class="step" id="tStep"></span>
+      <button id="tNext">▶</button>
+      <button id="tEnd">✕</button>
+    </div>
+    <div id="palette">
+      <div class="box"><input id="pinput" placeholder="Jump to function, class or module…">
+        <div class="results" id="presults"></div></div>
+    </div>
+  </div>
+</div>
+<script id="graph-data" type="application/json">{"schema":"pyvisualizer/graph@1","generated_with":"py-code-visualizer","tool_version":"2.3.1","project":"fnsadapter","repo":{"url":"https://github.com/andreykochegura/fnsadapter","link_ref":"HEAD"},"stats":{"nodes":91,"edges":52,"cycles":2,"ambiguous_edges":0},"nodes":[{"id":"api.app.create_app","name":"create_app","module":"api.app","class":null,"file":"api/app.py","lineno":26,"end_lineno":38,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["settings"]},{"id":"api.app.lifespan","name":"lifespan","module":"api.app","class":null,"file":"api/app.py","lineno":16,"end_lineno":23,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":["asynccontextmanager"],"args":["app"]},{"id":"api.routes.bind_user","name":"bind_user","module":"api.routes","class":null,"file":"api/routes.py","lineno":29,"end_lineno":39,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":["router.post"],"args":["req"]},{"id":"api.routes.get_history","name":"get_history","module":"api.routes","class":null,"file":"api/routes.py","lineno":74,"end_lineno":79,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":["router.get"],"args":["inn"]},{"id":"api.routes.get_user","name":"get_user","module":"api.routes","class":null,"file":"api/routes.py","lineno":56,"end_lineno":61,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":["router.get"],"args":["inn"]},{"id":"api.schemas.BindUserRequest.normalize_phone","name":"normalize_phone","module":"api.schemas","class":"api.schemas.BindUserRequest","file":"api/schemas.py","lineno":28,"end_lineno":32,"kind":"classmethod","is_async":false,"is_property":false,"is_static":false,"is_classmethod":true,"is_method":true,"is_nested":false,"is_private":false,"decorators":["field_validator","classmethod"],"args":["cls","value"]},{"id":"api.schemas.BindUserRequest.unique_permissions","name":"unique_permissions","module":"api.schemas","class":"api.schemas.BindUserRequest","file":"api/schemas.py","lineno":36,"end_lineno":39,"kind":"classmethod","is_async":false,"is_property":false,"is_static":false,"is_classmethod":true,"is_method":true,"is_nested":false,"is_private":false,"decorators":["field_validator","classmethod"],"args":["cls","value"]},{"id":"api.schemas.validate_inn","name":"validate_inn","module":"api.schemas","class":null,"file":"api/schemas.py","lineno":9,"end_lineno":12,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["value"]},{"id":"core.config.Settings.validate_database_name","name":"validate_database_name","module":"core.config","class":"core.config.Settings","file":"core/config.py","lineno":50,"end_lineno":54,"kind":"classmethod","is_async":false,"is_property":false,"is_static":false,"is_classmethod":true,"is_method":true,"is_nested":false,"is_private":false,"decorators":["field_validator","classmethod"],"args":["cls","value"]},{"id":"core.config.Settings.validate_firebird_data_dir","name":"validate_firebird_data_dir","module":"core.config","class":"core.config.Settings","file":"core/config.py","lineno":58,"end_lineno":62,"kind":"classmethod","is_async":false,"is_property":false,"is_static":false,"is_classmethod":true,"is_method":true,"is_nested":false,"is_private":false,"decorators":["field_validator","classmethod"],"args":["cls","value"]},{"id":"core.config.Settings.validate_soap_url","name":"validate_soap_url","module":"core.config","class":"core.config.Settings","file":"core/config.py","lineno":66,"end_lineno":75,"kind":"classmethod","is_async":false,"is_property":false,"is_static":false,"is_classmethod":true,"is_method":true,"is_nested":false,"is_private":false,"decorators":["field_validator","classmethod"],"args":["cls","value"]},{"id":"core.config.get_settings","name":"get_settings","module":"core.config","class":null,"file":"core/config.py","lineno":79,"end_lineno":80,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":["lru_cache"],"args":[]},{"id":"core.logging.configure_logging","name":"configure_logging","module":"core.logging","class":null,"file":"core/logging.py","lineno":5,"end_lineno":28,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["level_name"]},{"id":"database.firebird.bootstrap.runner.bootstrap","name":"bootstrap","module":"database.firebird.bootstrap.runner","class":null,"file":"database/firebird/bootstrap/runner.py","lineno":19,"end_lineno":35,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":[]},{"id":"database.firebird.bootstrap.runner.execute_bootstrap_sql","name":"execute_bootstrap_sql","module":"database.firebird.bootstrap.runner","class":null,"file":"database/firebird/bootstrap/runner.py","lineno":38,"end_lineno":85,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["settings"]},{"id":"database.firebird.migrate.runner.migrate","name":"migrate","module":"database.firebird.migrate.runner","class":null,"file":"database/firebird/migrate/runner.py","lineno":17,"end_lineno":59,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":[]},{"id":"database.firebird.protocol.FirebirdDatabase.bind_user","name":"bind_user","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":91,"end_lineno":114,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","full_name","requested_inn","phone","permissions"]},{"id":"database.firebird.protocol.FirebirdDatabase.bootstrap","name":"bootstrap","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":85,"end_lineno":86,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self"]},{"id":"database.firebird.protocol.FirebirdDatabase.claim_task","name":"claim_task","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":187,"end_lineno":209,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","worker_id","lease_seconds"]},{"id":"database.firebird.protocol.FirebirdDatabase.complete_task","name":"complete_task","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":224,"end_lineno":225,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","task_id"]},{"id":"database.firebird.protocol.FirebirdDatabase.complete_user","name":"complete_user","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":161,"end_lineno":179,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","user_id","inn","permissions"]},{"id":"database.firebird.protocol.FirebirdDatabase.connect","name":"connect","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":68,"end_lineno":83,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","admin"]},{"id":"database.firebird.protocol.FirebirdDatabase.fail_task","name":"fail_task","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":227,"end_lineno":228,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","task_id","error"]},{"id":"database.firebird.protocol.FirebirdDatabase.fail_user","name":"fail_user","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":181,"end_lineno":185,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","user_id","error"]},{"id":"database.firebird.protocol.FirebirdDatabase.get_bind_data","name":"get_bind_data","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":134,"end_lineno":143,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","user_id"]},{"id":"database.firebird.protocol.FirebirdDatabase.get_user","name":"get_user","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":116,"end_lineno":132,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","inn"]},{"id":"database.firebird.protocol.FirebirdDatabase.get_user_history","name":"get_user_history","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":280,"end_lineno":306,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","inn"]},{"id":"database.firebird.protocol.FirebirdDatabase.migrate","name":"migrate","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":88,"end_lineno":89,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self"]},{"id":"database.firebird.protocol.FirebirdDatabase.reschedule_task","name":"reschedule_task","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":239,"end_lineno":250,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","task_id","task_type","fns_message_id","delay_seconds"]},{"id":"database.firebird.protocol.FirebirdDatabase.reserve_global_slot","name":"reserve_global_slot","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":211,"end_lineno":222,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","interval_seconds"]},{"id":"database.firebird.protocol.FirebirdDatabase.retry_task","name":"retry_task","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":230,"end_lineno":237,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","task_id","delay_seconds","error"]},{"id":"database.firebird.protocol.FirebirdDatabase.start_user_binding","name":"start_user_binding","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":145,"end_lineno":159,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","user_id","message_id"]},{"id":"database.firebird.protocol.FirebirdDatabase.update_task","name":"update_task","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":252,"end_lineno":256,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","sql","params"]},{"id":"database.firebird.protocol.FirebirdDatabase.write_audit","name":"write_audit","module":"database.firebird.protocol","class":"database.firebird.protocol.FirebirdDatabase","file":"database/firebird/protocol.py","lineno":258,"end_lineno":278,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","record"]},{"id":"database.firebird.protocol.blob_text","name":"blob_text","module":"database.firebird.protocol","class":null,"file":"database/firebird/protocol.py","lineno":51,"end_lineno":64,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["value"]},{"id":"database.firebird.tools.database_path","name":"database_path","module":"database.firebird.tools","class":null,"file":"database/firebird/tools.py","lineno":8,"end_lineno":9,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["settings"]},{"id":"database.firebird.tools.get_dsn","name":"get_dsn","module":"database.firebird.tools","class":null,"file":"database/firebird/tools.py","lineno":12,"end_lineno":17,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["settings"]},{"id":"database.firebird.tools.load_query","name":"load_query","module":"database.firebird.tools","class":null,"file":"database/firebird/tools.py","lineno":24,"end_lineno":33,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":["cache"],"args":["name"]},{"id":"database.protocol.Database.bind_user","name":"bind_user","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":35,"end_lineno":35,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","full_name","requested_inn","phone","permissions"]},{"id":"database.protocol.Database.bootstrap","name":"bootstrap","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":17,"end_lineno":17,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self"]},{"id":"database.protocol.Database.claim_task","name":"claim_task","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":21,"end_lineno":21,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","worker_id","lease_seconds"]},{"id":"database.protocol.Database.complete_task","name":"complete_task","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":25,"end_lineno":25,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","task_id"]},{"id":"database.protocol.Database.complete_user","name":"complete_user","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":41,"end_lineno":41,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","user_id","inn","permissions"]},{"id":"database.protocol.Database.fail_task","name":"fail_task","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":31,"end_lineno":31,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","task_id","error"]},{"id":"database.protocol.Database.fail_user","name":"fail_user","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":43,"end_lineno":43,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","user_id","error"]},{"id":"database.protocol.Database.get_bind_data","name":"get_bind_data","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":37,"end_lineno":37,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","user_id"]},{"id":"database.protocol.Database.get_user","name":"get_user","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":33,"end_lineno":33,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","inn"]},{"id":"database.protocol.Database.get_user_history","name":"get_user_history","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":47,"end_lineno":47,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","inn"]},{"id":"database.protocol.Database.migrate","name":"migrate","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":19,"end_lineno":19,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self"]},{"id":"database.protocol.Database.reschedule_task","name":"reschedule_task","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":27,"end_lineno":27,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","task_id","task_type","fns_message_id","delay_seconds"]},{"id":"database.protocol.Database.reserve_global_slot","name":"reserve_global_slot","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":23,"end_lineno":23,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","interval_seconds"]},{"id":"database.protocol.Database.retry_task","name":"retry_task","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":29,"end_lineno":29,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","task_id","delay_seconds","error"]},{"id":"database.protocol.Database.start_user_binding","name":"start_user_binding","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":39,"end_lineno":39,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","user_id","message_id"]},{"id":"database.protocol.Database.write_audit","name":"write_audit","module":"database.protocol","class":"database.protocol.Database","file":"database/protocol.py","lineno":45,"end_lineno":45,"kind":"method","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","record"]},{"id":"database.protocol.get_database","name":"get_database","module":"database.protocol","class":null,"file":"database/protocol.py","lineno":55,"end_lineno":62,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":[]},{"id":"engine.dispatcher.bind_user","name":"bind_user","module":"engine.dispatcher","class":null,"file":"engine/dispatcher.py","lineno":20,"end_lineno":33,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["full_name","inn","phone","permissions"]},{"id":"engine.dispatcher.dispatch","name":"dispatch","module":"engine.dispatcher","class":null,"file":"engine/dispatcher.py","lineno":65,"end_lineno":91,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":[]},{"id":"engine.dispatcher.get_history","name":"get_history","module":"engine.dispatcher","class":null,"file":"engine/dispatcher.py","lineno":43,"end_lineno":47,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["inn"]},{"id":"engine.dispatcher.get_user","name":"get_user","module":"engine.dispatcher","class":null,"file":"engine/dispatcher.py","lineno":36,"end_lineno":40,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["inn"]},{"id":"engine.dispatcher.min_interval","name":"min_interval","module":"engine.dispatcher","class":null,"file":"engine/dispatcher.py","lineno":57,"end_lineno":62,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["task_type","settings"]},{"id":"engine.dispatcher.retry","name":"retry","module":"engine.dispatcher","class":null,"file":"engine/dispatcher.py","lineno":124,"end_lineno":137,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["db","task","exc","settings"]},{"id":"engine.dispatcher.run","name":"run","module":"engine.dispatcher","class":null,"file":"engine/dispatcher.py","lineno":94,"end_lineno":121,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["db","task","settings"]},{"id":"engine.handlers.handle_get_bind_status","name":"handle_get_bind_status","module":"engine.handlers","class":null,"file":"engine/handlers.py","lineno":51,"end_lineno":73,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["task"]},{"id":"engine.handlers.handle_get_message","name":"handle_get_message","module":"engine.handlers","class":null,"file":"engine/handlers.py","lineno":38,"end_lineno":48,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["task"]},{"id":"engine.handlers.handle_send_message","name":"handle_send_message","module":"engine.handlers","class":null,"file":"engine/handlers.py","lineno":26,"end_lineno":35,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["task"]},{"id":"engine.handlers.reference","name":"reference","module":"engine.handlers","class":null,"file":"engine/handlers.py","lineno":20,"end_lineno":23,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["task"]},{"id":"main.bootstrap","name":"bootstrap","module":"main","class":null,"file":"main.py","lineno":26,"end_lineno":27,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":["app.command"],"args":[]},{"id":"main.migrate","name":"migrate","module":"main","class":null,"file":"main.py","lineno":31,"end_lineno":32,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":["app.command"],"args":[]},{"id":"main.serve","name":"serve","module":"main","class":null,"file":"main.py","lineno":13,"end_lineno":22,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":["app.command"],"args":[]},{"id":"soap.builders.build_get_bind_status_request","name":"build_get_bind_status_request","module":"soap.builders","class":null,"file":"soap/builders.py","lineno":37,"end_lineno":40,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["application_id"]},{"id":"soap.builders.build_get_message_request","name":"build_get_message_request","module":"soap.builders","class":null,"file":"soap/builders.py","lineno":31,"end_lineno":34,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["message_id"]},{"id":"soap.builders.build_send_bind_request","name":"build_send_bind_request","module":"soap.builders","class":null,"file":"soap/builders.py","lineno":19,"end_lineno":28,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["phone","permissions"]},{"id":"soap.builders.envelope","name":"envelope","module":"soap.builders","class":null,"file":"soap/builders.py","lineno":11,"end_lineno":16,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["body"]},{"id":"soap.client._audit_incoming","name":"_audit_incoming","module":"soap.client","class":null,"file":"soap/client.py","lineno":32,"end_lineno":34,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":true,"decorators":[],"args":["db","record"]},{"id":"soap.client.call","name":"call","module":"soap.client","class":null,"file":"soap/client.py","lineno":37,"end_lineno":106,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["method_name","body","user_id","related_message_id","parse","reference"]},{"id":"soap.client.elapsed_ms","name":"elapsed_ms","module":"soap.client","class":null,"file":"soap/client.py","lineno":24,"end_lineno":25,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["started"]},{"id":"soap.client.get_bind_status","name":"get_bind_status","module":"soap.client","class":null,"file":"soap/client.py","lineno":130,"end_lineno":137,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["user_id","application_id"]},{"id":"soap.client.get_message","name":"get_message","module":"soap.client","class":null,"file":"soap/client.py","lineno":120,"end_lineno":127,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["user_id","message_id"]},{"id":"soap.client.http_client","name":"http_client","module":"soap.client","class":null,"file":"soap/client.py","lineno":20,"end_lineno":21,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":[]},{"id":"soap.client.no_reference","name":"no_reference","module":"soap.client","class":null,"file":"soap/client.py","lineno":28,"end_lineno":29,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["_"]},{"id":"soap.client.send_bind_request","name":"send_bind_request","module":"soap.client","class":null,"file":"soap/client.py","lineno":109,"end_lineno":117,"kind":"async","is_async":true,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["user_id","phone","permissions"]},{"id":"soap.models.SoapFault.__init__","name":"__init__","module":"soap.models","class":"soap.models.SoapFault","file":"soap/models.py","lineno":22,"end_lineno":26,"kind":"constructor","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":true,"is_nested":false,"is_private":false,"decorators":[],"args":["self","code","message","permanent"]},{"id":"soap.parsers.find","name":"find","module":"soap.parsers","class":null,"file":"soap/parsers.py","lineno":20,"end_lineno":21,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["root","name"]},{"id":"soap.parsers.find_all","name":"find_all","module":"soap.parsers","class":null,"file":"soap/parsers.py","lineno":24,"end_lineno":25,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["root","name"]},{"id":"soap.parsers.find_fault","name":"find_fault","module":"soap.parsers","class":null,"file":"soap/parsers.py","lineno":61,"end_lineno":78,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["xml"]},{"id":"soap.parsers.local","name":"local","module":"soap.parsers","class":null,"file":"soap/parsers.py","lineno":16,"end_lineno":17,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["tag"]},{"id":"soap.parsers.parse","name":"parse","module":"soap.parsers","class":null,"file":"soap/parsers.py","lineno":9,"end_lineno":13,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["xml"]},{"id":"soap.parsers.parse_get_bind_status_response","name":"parse_get_bind_status_response","module":"soap.parsers","class":null,"file":"soap/parsers.py","lineno":50,"end_lineno":58,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["xml"]},{"id":"soap.parsers.parse_get_message_response","name":"parse_get_message_response","module":"soap.parsers","class":null,"file":"soap/parsers.py","lineno":42,"end_lineno":47,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["xml"]},{"id":"soap.parsers.parse_send_message_response","name":"parse_send_message_response","module":"soap.parsers","class":null,"file":"soap/parsers.py","lineno":35,"end_lineno":39,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["xml"]},{"id":"soap.parsers.text","name":"text","module":"soap.parsers","class":null,"file":"soap/parsers.py","lineno":28,"end_lineno":32,"kind":"function","is_async":false,"is_property":false,"is_static":false,"is_classmethod":false,"is_method":false,"is_nested":false,"is_private":false,"decorators":[],"args":["root","name"]}],"edges":[{"caller":"database.firebird.bootstrap.runner.bootstrap","callee":"database.firebird.bootstrap.runner.execute_bootstrap_sql","lineno":35,"file":"database/firebird/bootstrap/runner.py","provenance":"database/firebird/bootstrap/runner.py:35","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.bind_user","callee":"database.firebird.protocol.FirebirdDatabase.connect","lineno":99,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:99","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.claim_task","callee":"database.firebird.protocol.FirebirdDatabase.connect","lineno":192,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:192","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.complete_task","callee":"database.firebird.protocol.FirebirdDatabase.update_task","lineno":225,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:225","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.complete_user","callee":"database.firebird.protocol.FirebirdDatabase.connect","lineno":167,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:167","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.fail_task","callee":"database.firebird.protocol.FirebirdDatabase.update_task","lineno":228,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:228","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.fail_user","callee":"database.firebird.protocol.FirebirdDatabase.connect","lineno":182,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:182","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.get_bind_data","callee":"database.firebird.protocol.FirebirdDatabase.connect","lineno":135,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:135","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.get_user","callee":"database.firebird.protocol.FirebirdDatabase.connect","lineno":117,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:117","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.get_user_history","callee":"database.firebird.protocol.FirebirdDatabase.connect","lineno":281,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:281","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.get_user_history","callee":"database.firebird.protocol.FirebirdDatabase.get_user","lineno":305,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:305","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.get_user_history","callee":"database.firebird.protocol.blob_text","lineno":294,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:294","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.reschedule_task","callee":"database.firebird.protocol.FirebirdDatabase.connect","lineno":247,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:247","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.reserve_global_slot","callee":"database.firebird.protocol.FirebirdDatabase.connect","lineno":213,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:213","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.retry_task","callee":"database.firebird.protocol.FirebirdDatabase.update_task","lineno":237,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:237","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.start_user_binding","callee":"database.firebird.protocol.FirebirdDatabase.connect","lineno":149,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:149","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.update_task","callee":"database.firebird.protocol.FirebirdDatabase.connect","lineno":253,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:253","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"database.firebird.protocol.FirebirdDatabase.write_audit","callee":"database.firebird.protocol.FirebirdDatabase.connect","lineno":259,"file":"database/firebird/protocol.py","provenance":"database/firebird/protocol.py:259","confidence":"resolved","via":"self","candidates":[],"is_cycle":false},{"caller":"engine.dispatcher.dispatch","callee":"engine.dispatcher.run","lineno":88,"file":"engine/dispatcher.py","provenance":"engine/dispatcher.py:88","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"engine.dispatcher.retry","callee":"engine.dispatcher.min_interval","lineno":134,"file":"engine/dispatcher.py","provenance":"engine/dispatcher.py:134","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"engine.dispatcher.run","callee":"engine.dispatcher.min_interval","lineno":114,"file":"engine/dispatcher.py","provenance":"engine/dispatcher.py:114","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"engine.dispatcher.run","callee":"engine.dispatcher.retry","lineno":107,"file":"engine/dispatcher.py","provenance":"engine/dispatcher.py:107","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"engine.handlers.handle_get_bind_status","callee":"engine.handlers.reference","lineno":52,"file":"engine/handlers.py","provenance":"engine/handlers.py:52","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"engine.handlers.handle_get_message","callee":"engine.handlers.reference","lineno":39,"file":"engine/handlers.py","provenance":"engine/handlers.py:39","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"main.bootstrap","callee":"main.bootstrap","lineno":27,"file":"main.py","provenance":"main.py:27","confidence":"resolved","via":"attr-unique","candidates":[],"is_cycle":true},{"caller":"main.migrate","callee":"main.migrate","lineno":32,"file":"main.py","provenance":"main.py:32","confidence":"resolved","via":"attr-unique","candidates":[],"is_cycle":true},{"caller":"soap.builders.build_get_bind_status_request","callee":"soap.builders.envelope","lineno":38,"file":"soap/builders.py","provenance":"soap/builders.py:38","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.builders.build_get_message_request","callee":"soap.builders.envelope","lineno":32,"file":"soap/builders.py","provenance":"soap/builders.py:32","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.builders.build_send_bind_request","callee":"soap.builders.envelope","lineno":21,"file":"soap/builders.py","provenance":"soap/builders.py:21","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.client.call","callee":"engine.handlers.reference","lineno":103,"file":"soap/client.py","provenance":"soap/client.py:103","confidence":"resolved","via":"name-unique","candidates":[],"is_cycle":false},{"caller":"soap.client.call","callee":"soap.client._audit_incoming","lineno":65,"file":"soap/client.py","provenance":"soap/client.py:65","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.client.call","callee":"soap.client.elapsed_ms","lineno":72,"file":"soap/client.py","provenance":"soap/client.py:72","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.client.call","callee":"soap.client.http_client","lineno":62,"file":"soap/client.py","provenance":"soap/client.py:62","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.client.call","callee":"soap.parsers.parse","lineno":94,"file":"soap/client.py","provenance":"soap/client.py:94","confidence":"resolved","via":"name-unique","candidates":[],"is_cycle":false},{"caller":"soap.client.get_bind_status","callee":"soap.client.call","lineno":131,"file":"soap/client.py","provenance":"soap/client.py:131","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.client.get_message","callee":"soap.client.call","lineno":121,"file":"soap/client.py","provenance":"soap/client.py:121","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.client.send_bind_request","callee":"soap.client.call","lineno":110,"file":"soap/client.py","provenance":"soap/client.py:110","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.find","callee":"soap.parsers.local","lineno":21,"file":"soap/parsers.py","provenance":"soap/parsers.py:21","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.find_all","callee":"soap.parsers.local","lineno":25,"file":"soap/parsers.py","provenance":"soap/parsers.py:25","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.find_fault","callee":"soap.parsers.find","lineno":66,"file":"soap/parsers.py","provenance":"soap/parsers.py:66","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.find_fault","callee":"soap.parsers.parse","lineno":63,"file":"soap/parsers.py","provenance":"soap/parsers.py:63","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.find_fault","callee":"soap.parsers.text","lineno":69,"file":"soap/parsers.py","provenance":"soap/parsers.py:69","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.parse_get_bind_status_response","callee":"soap.parsers.find","lineno":51,"file":"soap/parsers.py","provenance":"soap/parsers.py:51","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.parse_get_bind_status_response","callee":"soap.parsers.find_all","lineno":57,"file":"soap/parsers.py","provenance":"soap/parsers.py:57","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.parse_get_bind_status_response","callee":"soap.parsers.parse","lineno":51,"file":"soap/parsers.py","provenance":"soap/parsers.py:51","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.parse_get_bind_status_response","callee":"soap.parsers.text","lineno":54,"file":"soap/parsers.py","provenance":"soap/parsers.py:54","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.parse_get_message_response","callee":"soap.parsers.find","lineno":47,"file":"soap/parsers.py","provenance":"soap/parsers.py:47","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.parse_get_message_response","callee":"soap.parsers.parse","lineno":43,"file":"soap/parsers.py","provenance":"soap/parsers.py:43","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.parse_get_message_response","callee":"soap.parsers.text","lineno":44,"file":"soap/parsers.py","provenance":"soap/parsers.py:44","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.parse_send_message_response","callee":"soap.parsers.parse","lineno":36,"file":"soap/parsers.py","provenance":"soap/parsers.py:36","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.parse_send_message_response","callee":"soap.parsers.text","lineno":36,"file":"soap/parsers.py","provenance":"soap/parsers.py:36","confidence":"resolved","via":"local","candidates":[],"is_cycle":false},{"caller":"soap.parsers.text","callee":"soap.parsers.find","lineno":29,"file":"soap/parsers.py","provenance":"soap/parsers.py:29","confidence":"resolved","via":"local","candidates":[],"is_cycle":false}]}</script>
+<script>
+"use strict";
+const RAW = JSON.parse(document.getElementById('graph-data').textContent);
+const SVGNS = "http://www.w3.org/2000/svg";
+const KIND_COLORS = {function:'--k-function',method:'--k-method',constructor:'--k-constructor',
+  property:'--k-property',staticmethod:'--k-staticmethod',classmethod:'--k-classmethod',async:'--k-async'};
+function cssv(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+
+// ---- Build base (function-level) model ----
+const baseNodes = RAW.nodes.map(n=>({...n}));
+const idIndex = new Map(baseNodes.map((n,i)=>[n.id,i]));
+const baseLinks = RAW.edges
+  .filter(e=>idIndex.has(e.caller)&&idIndex.has(e.callee))
+  .map(e=>({source:e.caller,target:e.callee,confidence:e.confidence,is_cycle:e.is_cycle,
+            candidates:e.candidates,provenance:e.provenance}));
+
+// ---- Rollup to class / module levels ----
+function rollup(level){
+  if(level==='function') return {nodes:baseNodes.map(n=>({...n})),links:baseLinks.map(l=>({...l}))};
+  const keyOf=(n)=> level==='module' ? n.module
+        : (n.class || (n.module+'.<functions>'));
+  const labelOf=(n)=> level==='module' ? n.module.split('.').slice(-1)[0]
+        : (n.class ? n.class.split('.').slice(-1)[0] : n.module.split('.').slice(-1)[0]+' ()');
+  const groups=new Map();
+  for(const n of baseNodes){const k=keyOf(n);
+    if(!groups.has(k)) groups.set(k,{id:k,name:labelOf(n),module:n.module,kind:'group',members:0});
+    groups.get(k).members++;}
+  const nkey=new Map(baseNodes.map(n=>[n.id,keyOf(n)]));
+  const lset=new Map();
+  for(const l of baseLinks){const s=nkey.get(l.source),t=nkey.get(l.target);
+    if(s===t) continue; const key=s+'->'+t;
+    if(!lset.has(key)) lset.set(key,{source:s,target:t,confidence:l.confidence,is_cycle:l.is_cycle});
+    else{const e=lset.get(key); if(l.is_cycle)e.is_cycle=true;
+      if(l.confidence!=='ambiguous')e.confidence='resolved';}}
+  return {nodes:[...groups.values()],links:[...lset.values()]};
+}
+
+// ---- State ----
+let level='function', model=rollup(level), selected=null, cyclesOnly=false;
+const view={x:0,y:0,k:1};
+let W=0,H=0;
+const svg=document.getElementById('graph');
+const gLinks=document.createElementNS(SVGNS,'g');
+const gNodes=document.createElementNS(SVGNS,'g');
+const root=document.createElementNS(SVGNS,'g');
+root.appendChild(gLinks);root.appendChild(gNodes);svg.appendChild(root);
+
+// ---- Force simulation (velocity Verlet, O(n^2) — fine for typical graphs) ----
+let sim=null;
+function layout(){
+  const nodes=model.nodes, links=model.links;
+  const adj=new Map(nodes.map(n=>[n.id,[]]));
+  for(const l of links){adj.get(l.source)?.push(l.target);adj.get(l.target)?.push(l.source);}
+  const idx=new Map(nodes.map((n,i)=>[n.id,i]));
+  // Larger initial spiral for smaller graphs so nodes don't start on top of
+  // each other; repulsion scales up when there are fewer nodes.
+  const spread=Math.max(26,520/Math.sqrt(nodes.length+1));
+  nodes.forEach((n,i)=>{if(n.x===undefined){const a=i*2.399;const r=40+Math.sqrt(i)*spread*0.9;
+    n.x=W/2+Math.cos(a)*r;n.y=H/2+Math.sin(a)*r;}n.vx=0;n.vy=0;});
+  const repel=(nodes.length<40?5200:3200)*(cyclesOnly?0.9:1);
+  const restLen=nodes.length<40?150:95;
+  let alpha=1;
+  function tick(){
+    alpha*=0.985;
+    // repulsion
+    for(let i=0;i<nodes.length;i++){const a=nodes[i];
+      for(let j=i+1;j<nodes.length;j++){const b=nodes[j];
+        let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+0.01;
+        const f=repel/d2; const d=Math.sqrt(d2);
+        const fx=dx/d*f,fy=dy/d*f; a.vx+=fx;a.vy+=fy;b.vx-=fx;b.vy-=fy;}}
+    // springs
+    for(const l of links){const a=nodes[idx.get(l.source)],b=nodes[idx.get(l.target)];
+      if(!a||!b)continue; let dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)+.01;
+      const f=(d-restLen)*0.02;
+      const fx=dx/d*f,fy=dy/d*f; a.vx+=fx;a.vy+=fy;b.vx-=fx;b.vy-=fy;}
+    // centering + integrate
+    for(const n of nodes){n.vx+=(W/2-n.x)*0.0006;n.vy+=(H/2-n.y)*0.0006;
+      if(n.fx!=null){n.x=n.fx;n.y=n.fy;} else {n.x+=n.vx*alpha;n.y+=n.vy*alpha;}
+      n.vx*=0.86;n.vy*=0.86;}
+    positions();
+    if(alpha>0.02) sim=requestAnimationFrame(tick); else {sim=null;drawMinimap();}
+  }
+  if(sim)cancelAnimationFrame(sim);
+  sim=requestAnimationFrame(tick);
+}
+
+// ---- Render ----
+const nodeEls=new Map(), linkEls=[];
+function nodeRadius(n){return n.kind==='group'?Math.min(9+Math.sqrt(n.members)*2.5,26):
+  (degree.get(n.id)?Math.min(5+degree.get(n.id)*1.2,16):5);}
+let degree=new Map();
+function build(){
+  gLinks.innerHTML='';gNodes.innerHTML='';nodeEls.clear();linkEls.length=0;
+  degree=new Map(model.nodes.map(n=>[n.id,0]));
+  for(const l of model.links){degree.set(l.source,(degree.get(l.source)||0)+1);
+    degree.set(l.target,(degree.get(l.target)||0)+1);}
+  for(const l of model.links){const p=document.createElementNS(SVGNS,'path');
+    p.setAttribute('class','link'+(l.is_cycle?' cycle':'')+(l.confidence==='ambiguous'?' ambiguous':''));
+    p.setAttribute('marker-end','url(#arrow)');l.el=p;gLinks.appendChild(p);linkEls.push(l);}
+  for(const n of model.nodes){const g=document.createElementNS(SVGNS,'g');g.setAttribute('class','node');
+    const c=document.createElementNS(SVGNS,'circle');c.setAttribute('r',nodeRadius(n));
+    const col=n.kind==='group'?cssv('--accent2'):cssv(KIND_COLORS[n.kind]||'--k-function');
+    c.setAttribute('fill',col);
+    const t=document.createElementNS(SVGNS,'text');t.setAttribute('x',nodeRadius(n)+3);
+    t.setAttribute('y',3);t.textContent=n.name;
+    g.appendChild(c);g.appendChild(t);n.el=g;nodeEls.set(n.id,g);gNodes.appendChild(g);
+    g.addEventListener('click',ev=>{ev.stopPropagation();select(n.id);});
+    enableDrag(g,n);}
+  ensureDefs();
+  document.getElementById('stat').textContent=
+    model.nodes.length+' nodes · '+model.links.length+' edges'+
+    (RAW.stats.cycles?(' · '+RAW.stats.cycles+' cyclic'):'')+
+    (RAW.stats.ambiguous_edges?(' · '+RAW.stats.ambiguous_edges+' ambiguous'):'');
+  if(typeof churnOn!=='undefined'&&churnOn) paintChurn();
+}
+function ensureDefs(){
+  if(svg.querySelector('defs'))return;
+  const defs=document.createElementNS(SVGNS,'defs');
+  const m=document.createElementNS(SVGNS,'marker');
+  m.id='arrow';m.setAttribute('viewBox','0 0 10 10');m.setAttribute('refX','9');m.setAttribute('refY','5');
+  m.setAttribute('markerWidth','6');m.setAttribute('markerHeight','6');m.setAttribute('orient','auto-start-reverse');
+  const path=document.createElementNS(SVGNS,'path');path.setAttribute('d','M0,0 L10,5 L0,10 z');
+  path.setAttribute('fill',cssv('--edge'));m.appendChild(path);defs.appendChild(m);svg.appendChild(defs);
+}
+function positions(){
+  for(const l of linkEls){const a=nodeById(l.source),b=nodeById(l.target);if(!a||!b)continue;
+    const r=nodeRadius(b)+7;let dx=b.x-a.x,dy=b.y-a.y,d=Math.sqrt(dx*dx+dy*dy)||1;
+    const ex=b.x-dx/d*r,ey=b.y-dy/d*r;
+    l.el.setAttribute('d',`M${a.x},${a.y} L${ex},${ey}`);}
+  for(const n of model.nodes) n.el.setAttribute('transform',`translate(${n.x},${n.y})`);
+}
+function nodeById(id){return model.nodes.find(n=>n.id===id);}
+function applyView(){root.setAttribute('transform',`translate(${view.x},${view.y}) scale(${view.k})`);drawMinimap();}
+
+// ---- Interaction: pan / zoom / drag ----
+function resize(){const r=svg.getBoundingClientRect();W=r.width;H=r.height;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);}
+window.addEventListener('resize',()=>{resize();});
+svg.addEventListener('wheel',ev=>{ev.preventDefault();const s=ev.deltaY<0?1.1:0.9;
+  const mx=ev.offsetX,my=ev.offsetY;
+  view.x=mx-(mx-view.x)*s;view.y=my-(my-view.y)*s;view.k*=s;applyView();},{passive:false});
+let panning=false,px=0,py=0;
+svg.addEventListener('mousedown',ev=>{if(ev.target.closest('.node'))return;panning=true;px=ev.clientX;py=ev.clientY;svg.classList.add('grabbing');});
+window.addEventListener('mousemove',ev=>{if(!panning)return;view.x+=ev.clientX-px;view.y+=ev.clientY-py;px=ev.clientX;py=ev.clientY;applyView();});
+window.addEventListener('mouseup',()=>{panning=false;svg.classList.remove('grabbing');});
+function enableDrag(g,n){let dragging=false;
+  g.addEventListener('mousedown',ev=>{ev.stopPropagation();dragging=true;n.fx=n.x;n.fy=n.y;});
+  window.addEventListener('mousemove',ev=>{if(!dragging)return;
+    n.fx+=(ev.movementX)/view.k;n.fy+=(ev.movementY)/view.k;n.x=n.fx;n.y=n.fy;positions();});
+  window.addEventListener('mouseup',()=>{if(dragging){dragging=false;n.fx=null;n.fy=null;if(!sim)layout();}});}
+
+function fit(){
+  if(!model.nodes.length)return;
+  const xs=model.nodes.map(n=>n.x),ys=model.nodes.map(n=>n.y);
+  const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+  const gw=maxX-minX+120,gh=maxY-minY+120;
+  view.k=Math.min(W/gw,H/gh,2);
+  view.x=W/2-((minX+maxX)/2)*view.k;view.y=H/2-((minY+maxY)/2)*view.k;applyView();}
+
+// ---- Selection / inspector ----
+function neighbors(id){const ins=[],outs=[];
+  for(const l of baseLinks){if(l.target===id)ins.push(l.source);if(l.source===id)outs.push(l.target);}
+  return{ins:[...new Set(ins)],outs:[...new Set(outs)]};}
+function select(id){
+  selected=id;highlight(id);
+  const g=RAW.nodes.find(n=>n.id===id);
+  const insp=document.getElementById('inspector');
+  if(level!=='function'||!g){ // group node: show membership summary
+    const grp=model.nodes.find(n=>n.id===id);
+    document.getElementById('ikind').textContent=level;
+    document.getElementById('iname').textContent=grp?grp.name:id;
+    document.getElementById('ibody').innerHTML=grp?`<div class="row"><b>${grp.members}</b> definitions</div>
+      <div class="row"><code>${id}</code></div>`:'';
+    insp.classList.add('show');location.hash=encodeURIComponent(level+'|'+id);return;}
+  const nb=neighbors(id);
+  document.getElementById('ikind').textContent=g.kind+(g.is_async?' · async':'')+(g.is_private?' · private':'');
+  document.getElementById('iname').textContent=g.name;
+  const decs=(g.decorators||[]).map(d=>'@'+d).join(' ');
+  const listItem=(x)=>`<li data-id="${x}">${x.split('.').slice(-1)[0]} <span class="sub" style="color:var(--muted)">${x.split('.').slice(0,-1).join('.')}</span></li>`;
+  const loc=g.file+':'+g.lineno;
+  const gh=(RAW.repo&&RAW.repo.url&&g.file)
+    ? `<a class="srclink" target="_blank" rel="noopener" href="${RAW.repo.url}/blob/${RAW.repo.link_ref||'HEAD'}/${g.file}#L${g.lineno}">Open on GitHub ↗</a>`
+    : '';
+  document.getElementById('ibody').innerHTML=`
+    <div class="row"><b>Qualified</b><br><code>${g.id}</code></div>
+    <div class="row"><b>Location</b> <code>${loc}</code>
+      <button class="srcbtn" data-copy="${loc}" title="Copy file:line">⧉</button> ${gh}</div>
+    ${g.class?`<div class="row"><b>Class</b> <code>${g.class}</code></div>`:''}
+    ${decs?`<div class="row"><b>Decorators</b> <code>${decs}</code></div>`:''}
+    <div class="row"><b>Called by (${nb.ins.length})</b></div><ul>${nb.ins.map(listItem).join('')||'<li class="sub">—</li>'}</ul>
+    <div class="row"><b>Calls (${nb.outs.length})</b></div><ul>${nb.outs.map(listItem).join('')||'<li class="sub">—</li>'}</ul>`;
+  insp.classList.add('show');
+  const cbtn=insp.querySelector('.srcbtn[data-copy]');
+  if(cbtn)cbtn.addEventListener('click',()=>{const v=cbtn.getAttribute('data-copy');
+    (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(v):Promise.reject())
+      .then(()=>{cbtn.textContent='✓';setTimeout(()=>cbtn.textContent='⧉',1000);}).catch(()=>{});});
+  insp.querySelectorAll('li[data-id]').forEach(li=>li.addEventListener('click',()=>{
+    const tid=li.getAttribute('data-id');
+    if(level!=='function'){setLevel('function');setTimeout(()=>select(tid),60);}else select(tid);
+    centerOn(tid);}));
+  location.hash=encodeURIComponent('function|'+id);
+}
+function centerOn(id){const n=nodeById(id);if(!n)return;view.k=Math.max(view.k,1.1);
+  view.x=W/2-n.x*view.k;view.y=H/2-n.y*view.k;applyView();}
+function highlight(id){
+  const nb=neighbors(id);const keep=new Set([id,...nb.ins,...nb.outs]);
+  const mapKeep=new Set();
+  if(level==='function'){[...keep].forEach(x=>mapKeep.add(x));}
+  else{ // translate to current level keys
+    for(const bn of baseNodes){if(keep.has(bn.id)){
+      const k=level==='module'?bn.module:(bn.class||bn.module+'.<functions>');mapKeep.add(k);}}}
+  model.nodes.forEach(n=>{n.el.classList.toggle('dim',!mapKeep.has(n.id)&&mapKeep.size>0);
+    n.el.classList.toggle('hl',n.id===id||(level!=='function'&&mapKeep.has(n.id)&&n.id===selKey(id)));});
+  model.nodes.forEach(n=>{if(n.id===id)n.el.classList.add('hl');});
+  linkEls.forEach(l=>{const on=mapKeep.has(l.source)&&mapKeep.has(l.target);
+    l.el.classList.toggle('dim',mapKeep.size>0&&!on);l.el.classList.toggle('hl-edge',on&&(l.source===id||l.target===id));});
+}
+function selKey(id){const bn=baseNodes.find(n=>n.id===id);if(!bn)return id;
+  return level==='module'?bn.module:(bn.class||bn.module+'.<functions>');}
+function clearHighlight(){model.nodes.forEach(n=>n.el.classList.remove('dim','hl'));
+  linkEls.forEach(l=>l.el.classList.remove('dim','hl-edge'));}
+svg.addEventListener('click',()=>{selected=null;clearHighlight();
+  document.getElementById('inspector').classList.remove('show');});
+document.getElementById('iclose').addEventListener('click',()=>{
+  document.getElementById('inspector').classList.remove('show');selected=null;clearHighlight();});
+
+// ---- Level switch ----
+function setLevel(l){level=l;document.querySelectorAll('#levels button').forEach(b=>b.classList.toggle('on',b.dataset.level===l));
+  model=rollup(l);model.nodes.forEach(n=>{n.x=undefined;});build();resize();layout();setTimeout(fit,400);}
+document.querySelectorAll('#levels button').forEach(b=>b.addEventListener('click',()=>setLevel(b.dataset.level)));
+
+// ---- Search ----
+const search=document.getElementById('search');
+search.addEventListener('input',()=>{const q=search.value.toLowerCase().trim();
+  if(!q){clearHighlight();return;}
+  let first=null;model.nodes.forEach(n=>{const hit=n.name.toLowerCase().includes(q)||n.id.toLowerCase().includes(q);
+    n.el.classList.toggle('dim',!hit);n.el.classList.toggle('hl',hit);if(hit&&!first)first=n;});
+  linkEls.forEach(l=>l.el.classList.add('dim'));
+  if(first)centerOn(first.id);});
+
+// ---- Module filter ----
+const mf=document.getElementById('moduleFilter');
+[...new Set(baseNodes.map(n=>n.module))].sort().forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;mf.appendChild(o);});
+mf.addEventListener('change',()=>{const m=mf.value;
+  model.nodes.forEach(n=>{const bn=baseNodes.find(x=>x.id===n.id);
+    const mod=n.kind==='group'?n.module:(bn?bn.module:'');
+    const show=!m||mod.startsWith(m);n.el.style.display=show?'':'none';});
+  linkEls.forEach(l=>{const a=nodeById(l.source),b=nodeById(l.target);
+    l.el.style.display=(!m||(a&&a.el.style.display!=='none'&&b&&b.el.style.display!=='none'))?'':'none';});});
+
+// ---- Churn overlay (git change-frequency heatmap) ----
+const maxChurn=Math.max(0,...baseNodes.map(n=>n.churn||0));
+let churnOn=false;
+function heat(t){ // t in [0,1] -> blue(cool) -> amber -> red(hot)
+  t=Math.max(0,Math.min(1,t));
+  const c=(a,b)=>Math.round(a+(b-a)*t);
+  if(t<0.5){const u=t/0.5;return `rgb(${Math.round(47+(210-47)*u)},${Math.round(129+(153-129)*u)},${Math.round(247+(34-247)*u)})`;}
+  const u=(t-0.5)/0.5;return `rgb(${Math.round(210+(248-210)*u)},${Math.round(153+(81-153)*u)},${Math.round(34+(73-34)*u)})`;}
+function paintChurn(){
+  model.nodes.forEach(n=>{const c=n.el.querySelector('circle');
+    if(!churnOn||maxChurn===0){const col=n.kind==='group'?cssv('--accent2'):cssv(KIND_COLORS[n.kind]||'--k-function');c.setAttribute('fill',col);return;}
+    let ch=0;if(n.kind==='group'){const mem=baseNodes.filter(b=>(level==='module'?b.module:(b.class||b.module+'.<functions>'))===n.id);ch=Math.max(0,...mem.map(b=>b.churn||0));}
+    else{const b=baseNodes.find(x=>x.id===n.id);ch=b?(b.churn||0):0;}
+    c.setAttribute('fill',ch>0?heat(ch/maxChurn):cssv('--muted'));});}
+if(maxChurn>0) document.getElementById('churnBtn').style.display='';
+document.getElementById('churnBtn').addEventListener('click',()=>{churnOn=!churnOn;
+  document.getElementById('churnBtn').classList.toggle('on',churnOn);paintChurn();});
+
+// ---- Cycles toggle ----
+document.getElementById('cyclesBtn').addEventListener('click',()=>{cyclesOnly=!cyclesOnly;
+  document.getElementById('cyclesBtn').classList.toggle('on',cyclesOnly);
+  const cyc=new Set();linkEls.forEach(l=>{if(l.is_cycle){cyc.add(l.source);cyc.add(l.target);}});
+  model.nodes.forEach(n=>n.el.classList.toggle('dim',cyclesOnly&&!cyc.has(n.id)));
+  linkEls.forEach(l=>l.el.classList.toggle('dim',cyclesOnly&&!l.is_cycle));});
+
+// ---- Command palette ----
+const pal=document.getElementById('palette'),pin=document.getElementById('pinput'),pres=document.getElementById('presults');
+let palSel=0,palItems=[];
+function openPalette(){pal.classList.add('show');pin.value='';renderPalette('');pin.focus();}
+function closePalette(){pal.classList.remove('show');}
+function renderPalette(q){q=q.toLowerCase();
+  palItems=RAW.nodes.filter(n=>n.id.toLowerCase().includes(q)).slice(0,50);
+  palSel=0;pres.innerHTML=palItems.map((n,i)=>`<div class="res ${i===0?'sel':''}" data-i="${i}">
+    <span>${n.name}</span><span class="sub">${n.module}${n.class?' · '+n.class.split('.').slice(-1)[0]:''}</span></div>`).join('');
+  pres.querySelectorAll('.res').forEach(r=>r.addEventListener('click',()=>choosePalette(+r.dataset.i)));}
+function choosePalette(i){const n=palItems[i];if(!n)return;closePalette();
+  if(level!=='function'){setLevel('function');setTimeout(()=>{select(n.id);centerOn(n.id);},80);}
+  else{select(n.id);centerOn(n.id);}}
+pin.addEventListener('input',()=>renderPalette(pin.value));
+pin.addEventListener('keydown',ev=>{
+  if(ev.key==='ArrowDown'){palSel=Math.min(palSel+1,palItems.length-1);}
+  else if(ev.key==='ArrowUp'){palSel=Math.max(palSel-1,0);}
+  else if(ev.key==='Enter'){choosePalette(palSel);return;}
+  else if(ev.key==='Escape'){closePalette();return;}else return;
+  pres.querySelectorAll('.res').forEach((r,i)=>r.classList.toggle('sel',i===palSel));
+  pres.children[palSel]?.scrollIntoView({block:'nearest'});ev.preventDefault();});
+pal.addEventListener('click',ev=>{if(ev.target===pal)closePalette();});
+
+// ---- Tour ----
+function entryPoints(){
+  const callees=new Set(baseLinks.map(l=>l.target));
+  let eps=baseNodes.filter(n=>n.name==='main'||n.name==='__main__'||
+    (n.decorators||[]).some(d=>/route|get|post|put|delete|task|command|cli/i.test(d)));
+  if(!eps.length) eps=baseNodes.filter(n=>!callees.has(n.id)&&(neighbors(n.id).outs.length>0));
+  eps.sort((a,b)=>neighbors(b.id).outs.length-neighbors(a.id).outs.length);
+  const seq=[];const seen=new Set();
+  for(const ep of eps.slice(0,6)){const stack=[ep.id];
+    while(stack.length&&seq.length<40){const id=stack.shift();if(seen.has(id))continue;seen.add(id);seq.push(id);
+      neighbors(id).outs.forEach(o=>stack.push(o));}}
+  return seq.length?seq:baseNodes.slice(0,20).map(n=>n.id);}
+let tour=[],ti=0;
+function startTour(){tour=entryPoints();ti=0;document.getElementById('tourbar').classList.add('show');
+  if(level!=='function')setLevel('function');setTimeout(showTour,120);}
+function showTour(){if(!tour.length)return;const id=tour[ti];
+  document.getElementById('tStep').textContent=`Step ${ti+1}/${tour.length}: ${id.split('.').slice(-1)[0]}`;
+  select(id);centerOn(id);}
+document.getElementById('tourBtn').addEventListener('click',startTour);
+document.getElementById('tNext').addEventListener('click',()=>{ti=Math.min(ti+1,tour.length-1);showTour();});
+document.getElementById('tPrev').addEventListener('click',()=>{ti=Math.max(ti-1,0);showTour();});
+document.getElementById('tEnd').addEventListener('click',()=>{document.getElementById('tourbar').classList.remove('show');clearHighlight();});
+
+// ---- Minimap ----
+const mm=document.getElementById('minimap');
+function drawMinimap(){if(!model.nodes.length)return;
+  const xs=model.nodes.map(n=>n.x),ys=model.nodes.map(n=>n.y);
+  const minX=Math.min(...xs)-40,maxX=Math.max(...xs)+40,minY=Math.min(...ys)-40,maxY=Math.max(...ys)+40;
+  const gw=maxX-minX||1,gh=maxY-minY||1;mm.setAttribute('viewBox',`${minX} ${minY} ${gw} ${gh}`);
+  let s='';for(const n of model.nodes)s+=`<circle cx="${n.x}" cy="${n.y}" r="${Math.max(gw,gh)/120}" fill="${cssv('--muted')}"/>`;
+  // viewport rect
+  const vx=-view.x/view.k,vy=-view.y/view.k,vw=W/view.k,vh=H/view.k;
+  s+=`<rect class="vp" x="${vx}" y="${vy}" width="${vw}" height="${vh}"/>`;mm.innerHTML=s;}
+
+// ---- Legend ----
+document.getElementById('legend').innerHTML=
+  Object.entries({function:'Function',method:'Method',constructor:'Constructor',property:'Property',async:'Async',classmethod:'Classmethod'})
+  .map(([k,l])=>`<div class="li"><span class="dot" style="background:${cssv(KIND_COLORS[k])}"></span>${l}</div>`).join('')
+  +`<div class="li"><span class="ln" style="border-color:var(--edge-cycle)"></span>Cycle</div>`
+  +`<div class="li"><span class="ln" style="border-color:var(--edge-amb);border-style:dashed"></span>Ambiguous</div>`;
+
+// ---- Theme / export / fit ----
+document.getElementById('theme').addEventListener('click',()=>{
+  const t=document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',t);build();resize();positions();});
+document.getElementById('fit').addEventListener('click',fit);
+document.getElementById('exportBtn').addEventListener('click',()=>{
+  const clone=svg.cloneNode(true);clone.setAttribute('xmlns',SVGNS);
+  const blob=new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='fnsadapter-architecture.svg';a.click();URL.revokeObjectURL(a.href);});
+
+// ---- Global keys ----
+window.addEventListener('keydown',ev=>{
+  if((ev.metaKey||ev.ctrlKey)&&ev.key.toLowerCase()==='k'){ev.preventDefault();openPalette();}
+  else if(ev.key==='/'&&document.activeElement!==search&&document.activeElement!==pin){ev.preventDefault();search.focus();}
+  else if(ev.key==='Escape'){closePalette();}
+});
+
+// ---- Boot ----
+function boot(){resize();build();layout();setTimeout(()=>{fit();restoreHash();},450);}
+function restoreHash(){if(!location.hash)return;
+  try{const [lv,id]=decodeURIComponent(location.hash.slice(1)).split('|');
+    if(lv&&lv!==level)setLevel(lv);setTimeout(()=>{if(id){select(id);centerOn(id);}},lv!==level?200:0);}catch(e){}}
+window.addEventListener('hashchange',()=>{});
+boot();
+</script>
+</body>
+</html>
