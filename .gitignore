@@ -12,6 +12,7 @@ coverage.xml
 task.pdf
 .env
 mutants/
+architecture.html
 
 !/.github/
 
