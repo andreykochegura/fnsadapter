@@ -3,6 +3,7 @@
 [![CI](https://github.com/andreykochegura/fnsadapter/actions/workflows/CI.yml/badge.svg)](https://github.com/andreykochegura/fnsadapter/actions/workflows/CI.yml)
 [![Coverage](https://codecov.io/gh/andreykochegura/fnsadapter/branch/master/graph/badge.svg)](https://codecov.io/gh/andreykochegura/fnsadapter)
 ![Mutation score](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/andreykochegura/fnsadapter/master/mutation-badge.json)
+[![Architecture](https://img.shields.io/badge/architecture-interactive-7c3aed)](https://andreykochegura.github.io/fnsadapter/architecture.html)
 ![With AI](https://img.shields.io/badge/With-AI-red?style=flat)
 
 REST API-адаптер для асинхронной привязки самозанятого к партнёру через SOAP.

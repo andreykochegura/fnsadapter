@@ -51,18 +51,22 @@ jobs:
         if: always()
         run: uv run mutmut badge --output mutation-badge.json
 
+      - name: Generate architecture diagram
+        if: always()
+        run: uv run py-code-visualizer visualize ./src/fnsadapter --format html -o architecture.html
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
 
-      - name: Publish mutation badge
+      - name: Publish generated artifacts
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add mutation-badge.json
-          git diff --cached --quiet || (git commit -m "chore: update mutation badge" && git push)
+          git add mutation-badge.json architecture.html
+          git diff --cached --quiet || (git commit -m "chore: update generated artifacts" && git push)
 
       - name: Check mutation testing result
         if: steps.mutation.outcome == 'failure'
